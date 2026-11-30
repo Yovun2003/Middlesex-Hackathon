@@ -105,9 +105,9 @@ export default function App() {
   const [demoError, setDemoError] = useState('')
   const [homeDetails, setHomeDetails] = useState(false)
   const [mapFilter,setMapFilter]=useState('active')
-  const [sceneHidden,setSceneHidden]=useState(true)
+  const [sceneHidden,setSceneHidden]=useState(false)
   const taskView = ['user','coordinator','workers'].includes(route.role)
-  useEffect(() => { useWorld.getState().setPaused(taskView && sceneHidden) }, [taskView,sceneHidden])
+  useEffect(() => { useWorld.getState().setPaused((taskView || !!dialog) && sceneHidden) }, [taskView,dialog,sceneHidden])
   const mainScroll = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const changed = () => {
@@ -120,6 +120,7 @@ export default function App() {
     return () => window.removeEventListener('hashchange', changed)
   }, [])
   const onReport = (mode: Dialog, town?: string, condition?: string) => {
+    setSceneHidden(mode === 'track')
     if (mode !== 'track') { useWorld.setState({ incidentId: undefined, signal: undefined }); useWorld.getState().focus({ kind: mode, town, condition: condition || '', phase: 0, label: mode === 'shortage' ? 'Household shortage report' : 'Public leak report', destination: mode === 'shortage' ? 'ResidentHouse' : 'PublicLeakScene' }) }
     if (store.account?.role === 'resident') setDialog({ mode, town, condition })
     else if (!store.account) { setIntent({ mode, town, condition }); location.hash = '#/signin' }
@@ -134,24 +135,24 @@ export default function App() {
   const coordinatorTab = tab === 'register' || tab === 'review' || tab === 'resources' || tab === 'notices' || tab === 'audit' ? tab : store.state.reports.some(r => r.status !== 'verified') ? 'review' : 'register'
   const requiredRole = route.role === 'coordinator' ? 'coordinator' : route.role === 'workers' ? 'worker' : null
   const visuals = { map: ({ selectedId }: { selectedId?: string; onSelect: (id: string) => void }) => <WorldMapContext state={store.state} selectedId={selectedId} /> }
-  return <div className={`world-app ${route.role === 'home' ? 'cinematic-home' : ''} ${homeDetails ? 'home-details-open' : ''} ${taskView && sceneHidden ? 'scene-is-hidden' : ''} ${requiredRole === 'coordinator' ? 'world-app--operations' : ''}`}>
+  return <div className={`world-app ${route.role === 'home' && !dialog ? 'cinematic-home' : ''} ${homeDetails ? 'home-details-open' : ''} ${(taskView || !!dialog) && sceneHidden ? 'scene-is-hidden' : ''} ${dialog ? 'report-is-open' : ''} ${requiredRole === 'coordinator' ? 'world-app--operations' : ''}`}>
     <a className="skip-link" href="#main-content" onClick={event => { event.preventDefault(); setHomeDetails(true); requestAnimationFrame(() => document.getElementById('main-content')?.focus()) }}>Skip to tasks</a>
     <header className="site-header"><div className="header-inner"><Brand onHome={() => { setDialog(undefined); setIntent(undefined); setHomeDetails(false); location.hash='#/'; setRoute({role:'home',hash:'#/'}); useWorld.getState().focus({ kind:'overview', destination:'ResidentVillage', label:'Home' }); useWorld.getState().setExplore(false) }} /><nav className="site-nav" aria-label="Main"><a href="#/" aria-current={route.role === 'home' ? 'page' : undefined}>Home</a><a href="#/map" aria-current={route.role === 'map' ? 'page' : undefined}>Water problems map</a><a href="#/user" aria-current={route.role === 'user' ? 'page' : undefined}>Report &amp; track</a>{store.account?.role === 'coordinator' && <a href="#/coordinator" aria-current={route.role === 'coordinator' ? 'page' : undefined}>Operations centre</a>}{store.account?.role === 'worker' && <a href="#/workers" aria-current={route.role === 'workers' ? 'page' : undefined}>Field assignments</a>}<a href="#help" aria-current={route.role === 'help' ? 'page' : undefined}>Help</a></nav><div className="header-actions">
       {store.environment?.demo && <details className="demo-roles"><summary>Demo roles <ChevronDown size={14} /></summary><div><p>Isolated local demonstration</p>{[['resident', 'Resident'], ['resident2', 'Neighbour'], ['coordinator', 'Coordinator'], ['driver', 'Tanker driver'], ['crew', 'Maintenance crew']].map(([role, name]) => <button key={role} type="button" disabled={store.pending} onClick={async event => { const menu = event.currentTarget.closest('details'); setDemoError(''); try { const account = await store.signInDemo(role); if (account) signedIn(account); menu?.removeAttribute('open') } catch (error) { setDemoError((error as Error).message) } }}>{name}</button>)}{demoError && <p role="alert">{demoError}</p>}</div></details>}
       {!store.environment?.demo && (store.account ? <button type="button" className="button header-demo" disabled={store.pending} onClick={() => { setDialog(undefined); setIntent(undefined); void store.signOut().then(success => { if (success) location.hash = '#/' }) }}>Sign out</button> : <a className="button header-demo" href="#/signin">Sign in</a>)}
     </div></div></header>
-    <div className={`environment-note ${store.offline ? 'environment-note--offline' : ''}`} role="status"><span>{store.environment?.demo ? 'Demo · sample reports' : 'Mauritius water response'}</span><p>{store.offline ? 'Service unavailable. Your form stays open; retry when the connection returns.' : 'Report a problem, follow your response, and see community updates.'}</p>{store.pending && <span className="saving-state">Saving…</span>}</div>
+    {(store.offline || store.pending) && <div className="service-status" role="status">{store.offline ? 'Connection lost. Your form is kept open. Please try again.' : 'Saving…'}</div>}
     <WorldExperience state={visibleState} publicMap={route.role === 'map'} />
     {taskView && !dialog && <button className="scene-toggle" type="button" aria-expanded={!sceneHidden} onClick={()=>setSceneHidden(!sceneHidden)}>{sceneHidden?'Show example':'Hide example'}</button>}
-    {route.role === 'home' && !homeDetails && <section className="cinematic-intro" aria-labelledby="island-title">
+    {route.role === 'home' && !homeDetails && !dialog && <section className="cinematic-intro" aria-labelledby="island-title">
       <p className="cinematic-eyebrow">MAURITIUS · A CONNECTED WATER RESPONSE</p>
       <h1 id="island-title">Report a water<br />problem.</h1>
       <p className="cinematic-description">Report a problem. Follow your delivery.<br />Keep your neighbourhood connected.</p>
       <div className="cinematic-actions"><button className="button" type="button" onClick={() => setHomeDetails(true)}>Report a water issue</button><button className="cinematic-link" type="button" onClick={() => onReport('track')}>Track my reports</button><a className="cinematic-link" href="#/map">View water problems map</a></div>
     </section>}
 
-    {route.role === 'home' && homeDetails && <button type="button" className="home-drawer-close" onClick={() => setHomeDetails(false)} aria-label="Close reporting panel"><X size={20} /></button>}
-    <div className="task-scroll" ref={mainScroll} inert={route.role === 'home' && !homeDetails}>
+    {route.role === 'home' && homeDetails && !dialog && <button type="button" className="home-drawer-close" onClick={() => setHomeDetails(false)} aria-label="Close reporting panel"><X size={20} /></button>}
+    <div className="task-scroll" ref={mainScroll} inert={!!dialog || route.role === 'home' && !homeDetails}>
       {route.role === 'home' && <Home store={store} onReport={onReport} />}
       {route.role === 'help' && <Help />}
       {route.role === 'map' && <main id="main-content" className="journey-panel" tabIndex={-1}><p className="location-kicker">Community updates</p><h1>Water problems<br />in Mauritius</h1><p>See reviewed shortages, leaks and response updates. Select a place for details.</p><label className="resident-condition">Show<select value={mapFilter} onChange={e=>setMapFilter(e.target.value)}><option value="active">Active problems</option><option value="shortage">Water shortages</option><option value="leak">Pipe leaks</option><option value="all">All updates, including resolved</option></select></label><p className="review-note">Markers show community areas, not private household addresses. An area without a report does not confirm normal supply.</p>{!store.ready?<p>Loading updates…</p>:store.offline?<p role="status">Updates are unavailable. Please try again.</p>:mapIncidents.length ? <ul className="nearby-list">{mapIncidents.map(i=><li key={i.id}><button type="button" onClick={()=>focusIncident(publicState,i.id)}><MapPin size={22}/><span><strong>{i.town}</strong><small>{i.type==='leak'?'Pipe leak':'Water shortage'} · {i.label}</small><small>{i.summary}</small></span></button></li>)}</ul>:<p>No reviewed problems match this filter.</p>}<a className="button primary" href="#/user">Report a problem</a></main>}
