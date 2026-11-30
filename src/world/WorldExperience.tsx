@@ -1,5 +1,4 @@
 import { Component, Suspense, lazy, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown, Compass, Eye, Map, Pause, Play, RotateCcw, SkipForward } from 'lucide-react'
 import { canRenderWebGL } from '../geo'
 import { publicIncidents, type State } from '../model'
 import { focusIncident, useWorld } from './state'
@@ -18,12 +17,9 @@ class WorldBoundary extends Component<{ children: ReactNode; fallback: ReactNode
 export function WorldExperience({ state, publicMap = false }: { state: State; publicMap?: boolean }) {
   const [supported] = useState(canRenderWebGL)
   const [reduced, setReduced] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const mode = useWorld(s => s.mode); const destination = useWorld(s => s.destination); const label = useWorld(s => s.label); const town = useWorld(s => s.town)
-  const kind = useWorld(s => s.kind); const duration = useWorld(s => s.duration); const paused = useWorld(s => s.paused); const quality = useWorld(s => s.quality)
-  const condition = useWorld(s=>s.condition)
-  const conditionLabel = () => condition === 'No running water' ? 'No water: the tap stays dry' : condition === 'Low pressure' ? 'Low pressure: a weak stream' : condition === 'Supply restored' ? 'Water restored: the tap flows again' : 'Normal flow: water moves freely'
-  const depotLabel = useWorld(s => s.depotLabel)
-  const transitioning = useWorld(s => s.transitioning); const explore = useWorld(s => s.explore); const graphicsFailed = useWorld(s => s.graphicsFailed); const selectedId = useWorld(s => s.incidentId); const signal = useWorld(s => s.signal); const playback = useWorld(s => s.showRoute)
+  const mode = useWorld(s => s.mode); const destination = useWorld(s => s.destination)
+  const kind = useWorld(s => s.kind)
+  const explore = useWorld(s => s.explore); const graphicsFailed = useWorld(s => s.graphicsFailed); const selectedId = useWorld(s => s.incidentId)
   const id = useRef(crypto.randomUUID())
   const incidents = publicIncidents(state)
   const selected = incidents.find(i => i.id === selectedId)
@@ -47,7 +43,6 @@ export function WorldExperience({ state, publicMap = false }: { state: State; pu
     </div>
     {show2d && <div className="world-map-alternative">{map}</div>}
     {selected && <aside className="world-selected"><span className={`status-text tone-${selected.tone}`}>{selected.label}</span><strong>{selected.town}</strong><p>{selected.summary}</p><button type="button" className="text-button" onClick={() => useWorld.getState().overview()}>Close update</button></aside>}
-    {!publicMap && kind !== 'overview' && <aside className="example-caption"><strong>{kind==='shortage' ? conditionLabel() : kind==='leak' ? 'Example: a leaking public pipe' : 'Example: your delivery’s recorded progress'}</strong><p>{kind==='shortage'?condition === 'No running water' ? 'X-ray illustration: water has stopped inside the pipe and at the tap.' : condition === 'Low pressure' ? 'X-ray illustration: slower water in the pipe and a weak stream at the tap.' : 'X-ray illustration: strong water flow through the connected pipe and tap.':kind==='leak'?'Describe the real location in your report so the crew can find it.':'The vehicle illustrates recorded updates. It is not live tracking.'}</p>{(!reduced && (kind==='shortage'&&condition!=='No running water'||kind==='leak'||kind==='tanker'||transitioning))&&<button type="button" className="text-button" onClick={()=>useWorld.getState().setPaused(!paused)}>{paused?'Play animation':'Pause animation'}</button>}</aside>}
 
 
   </section>
